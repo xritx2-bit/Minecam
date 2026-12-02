@@ -12,6 +12,6 @@
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.32",
     "three": "0.183.2",
-    "ws": "8.19.0"
+    "ws": "8.23.1"
   }
 }
