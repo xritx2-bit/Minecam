@@ -24,6 +24,7 @@ Open http://localhost:8420/ in Chrome or Edge. Keep the terminal open while you 
 - With **Full-body tracking** checked, Minecam tries the full pose model first and falls back to the lightweight model if it cannot load. Brief landmark dropouts hold the last reliable pose. Out-of-frame joints ease back toward rest. For bulky clothing, use even front lighting and keep the elbows and wrists visible. Use **Shot → Full body** and step back until your feet are also in frame.
 - The browser downloads the MediaPipe models when tracking starts and processes camera frames locally. The OBS feed receives avatar orientation and appearance.
 - **Shot** sets framing, angle, and background. **Take photo** saves a 1920 × 1080 PNG. Select **Transparent photo** for a cutout. The OBS source always has a transparent background.
+- **Download 3D model** saves a ZIP of the entire avatar, including its current pose and skin, even when the stage is framed as a portrait. Extract all files into the same folder and import `minecam.obj` in Blender or Prisma3D. The MTL references the skin and opacity PNGs by relative filename. If an importer requires manual texture setup, select `minecam-skin.png` as the color texture and `minecam-opacity.png` as the opacity mask. OBJ stores the posed mesh. For animation, rig the imported mesh in your 3D editor.
 - The studio saves its settings and skin in local browser storage. The server relays state in memory and listens on the local loopback interface.
 
 ## Third-party components

@@ -97,7 +97,7 @@ export function makeAvatar(atlas, slim) {
   texture.minFilter = THREE.NearestFilter;
   texture.generateMipmaps = false;
   texture.needsUpdate = true;
-  const material = new THREE.MeshLambertMaterial({ map: texture, alphaTest: 0.5 });
+  const material = new THREE.MeshLambertMaterial({ name: 'MinecamSkin', map: texture, alphaTest: 0.5 });
   const legacy = atlas.height * 2 === atlas.width;
   const rows = legacy ? 32 : 64;
   const armWidth = slim && !legacy ? 3 : 4;
@@ -123,6 +123,8 @@ export function makeAvatar(atlas, slim) {
 
     function addSegment(parent, start, length, centerY, jointed = false) {
       const inner = new THREE.Mesh(geometry(w, length, d, 0, sliceFaces(base, start, length), rows, mirror), material);
+      const partName = jointed ? name + (start === 0 ? '_upper' : '_lower') : name;
+      inner.name = partName;
       inner.position.y = centerY;
       parent.add(inner);
       if (outer) {
@@ -130,6 +132,7 @@ export function makeAvatar(atlas, slim) {
         const layerGeometry = geometry(w, length, d, padding, sliceFaces(outer, start, length), rows, false);
         if (jointed) layerGeometry.scale(1, length / (length + padding), 1);
         const layer = new THREE.Mesh(layerGeometry, material);
+        layer.name = partName + '_outer';
         layer.position.y = centerY;
         parent.add(layer);
       }
@@ -154,7 +157,9 @@ export function makeAvatar(atlas, slim) {
     // core stays inside both sections in the rest pose and fills bent seams.
     const core = geometry(w, w, d, 0, sliceFaces(base, 5, 2), rows, mirror);
     core.scale(0.96, 0.96, 0.96);
-    lower.add(new THREE.Mesh(core, material));
+    const joint = new THREE.Mesh(core, material);
+    joint.name = name + '_joint';
+    lower.add(joint);
     bones[name + 'Upper'] = upper;
     bones[name + 'Lower'] = lower;
   }

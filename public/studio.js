@@ -2,6 +2,7 @@ import * as THREE from '/three.js';
 import { makeAvatar, readSkin } from '/avatar.js';
 import { WebcamTracking } from '/tracking.js';
 import { BodyTracking, applyBodyPose } from '/body.js';
+import { exportModel } from '/model-export.js';
 
 const byId = id => document.getElementById(id);
 const overlay = ['/overlay', '/overlay/'].includes(location.pathname);
@@ -9,6 +10,14 @@ if (overlay) document.documentElement.classList.add('overlay');
 const canvas = byId('avatar');
 const status = text => { byId('status').textContent = text; };
 const storageKey = 'voxel-relay-studio-v1';
+
+function download(blob, extension) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'minecam-' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + extension;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
 
 async function run() {
   const scene = new THREE.Scene();
@@ -293,11 +302,7 @@ async function run() {
         renderer.render(scene, camera);
         const blob = await encoded;
         if (!blob) throw new Error('PNG encoding failed.');
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = 'minecam-' + new Date().toISOString().replace(/[:.]/g, '-') + '.png';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        download(blob, 'png');
         status('Photo downloaded · 1920 × 1080 PNG');
       } catch (error) {
         status('Photo failed. ' + error.message);
@@ -306,6 +311,19 @@ async function run() {
       }
     });
     photo.disabled = false;
+    const modelButton = byId('model-export');
+    modelButton.addEventListener('click', async () => {
+      modelButton.disabled = true;
+      try {
+        download(await exportModel(avatar, atlas), 'zip');
+        status('Model downloaded. Extract the ZIP and import minecam.obj.');
+      } catch (error) {
+        status('Model export failed. ' + error.message);
+      } finally {
+        modelButton.disabled = false;
+      }
+    });
+    modelButton.disabled = false;
     status('Ready');
   }
 
