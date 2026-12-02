@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -79,5 +80,11 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 server.listen(port, '127.0.0.1', () => {
-  console.log(`Voxel Relay Studio: http://localhost:${port}/\nOBS Browser Source: http://localhost:${port}/overlay`);
+  const url = 'http://127.0.0.1:' + server.address().port;
+  console.log(`Voxel Relay Studio: ${url}/\nOBS Browser Source: ${url}/overlay`);
+  if (process.platform === 'win32' && process.argv.includes('--open')) {
+    execFile('rundll32.exe', ['url.dll,FileProtocolHandler', url], error => {
+      if (error) console.error('Open ' + url + ' in your browser.');
+    });
+  }
 });

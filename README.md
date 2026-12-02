@@ -4,6 +4,10 @@ An independent local VTuber studio for Minecraft-format skin PNGs. It uses Three
 
 ## Run on your computer
 
+**Windows:** Install [Node.js](https://nodejs.org/) 20 or newer, extract the project folder, and double-click **Start-Studio.cmd**. It installs dependencies on first run and opens the studio in your default browser. Keep its terminal window open while using the app.
+
+**Any operating system:**
+
 Install [Node.js](https://nodejs.org/) 20 or newer and [Git](https://git-scm.com/downloads). With access to this GitHub repository, open PowerShell, Command Prompt, or a terminal and run:
 
 ```sh
