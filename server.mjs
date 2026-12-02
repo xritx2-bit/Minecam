@@ -12,8 +12,15 @@ const assets = new Map([
   ['/three.js', 'node_modules/three/build/three.module.js'],
   ['/three.core.js', 'node_modules/three/build/three.core.js'],
   ['/obj-exporter.js', 'node_modules/three/examples/jsm/exporters/OBJExporter.js'],
-  ['/obj-loader.js', 'node_modules/three/examples/jsm/loaders/OBJLoader.js'],
-  ['/mtl-loader.js', 'node_modules/three/examples/jsm/loaders/MTLLoader.js'],
+  ...[
+    'loaders/OBJLoader.js', 'loaders/MTLLoader.js', 'loaders/GLTFLoader.js', 'loaders/DRACOLoader.js',
+    'loaders/FBXLoader.js', 'loaders/STLLoader.js', 'loaders/PLYLoader.js', 'loaders/3MFLoader.js',
+    'loaders/ColladaLoader.js', 'loaders/TGALoader.js',
+    'loaders/collada/ColladaParser.js', 'loaders/collada/ColladaComposer.js',
+    'utils/BufferGeometryUtils.js', 'utils/SkeletonUtils.js', 'curves/NURBSCurve.js', 'curves/NURBSUtils.js',
+    'libs/fflate.module.js', 'libs/meshopt_decoder.module.js',
+    'libs/draco/gltf/draco_decoder.js', 'libs/draco/gltf/draco_wasm_wrapper.js', 'libs/draco/gltf/draco_decoder.wasm',
+  ].map(path => ['/three-addons/' + path, 'node_modules/three/examples/jsm/' + path]),
   ['/fflate.js', 'node_modules/three/examples/jsm/libs/fflate.module.js'],
   ['/vision.mjs', 'node_modules/@mediapipe/tasks-vision/vision_bundle.mjs'],
 ]);
