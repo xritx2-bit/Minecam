@@ -141,14 +141,17 @@ export async function loadPhotoProp(files) {
     prop.scale.setScalar(scale);
     prop.position.copy(bounds.getCenter(new Vector3())).multiplyScalar(-scale);
     prop.add(object);
-    prop.traverse(part => {
-      if (!part.material) return;
-      for (const material of [part.material].flat()) {
-        if (material.map) material.map.magFilter = NearestFilter;
-      }
-    });
+    if (extension(model) === 'obj') {
+      prop.traverse(part => {
+        if (!part.material) return;
+        for (const material of [part.material].flat()) {
+          if (material.map) material.map.magFilter = NearestFilter;
+        }
+      });
+    }
 
-    return { object: prop, name: model.name, missing: [...missing] };
+    const centeredBounds = new Box3().setFromCenterAndSize(new Vector3(), size.multiplyScalar(scale));
+    return { object: prop, bounds: centeredBounds, name: model.name, missing: [...missing] };
   } catch (error) {
     if (object?.isObject3D) disposeProp(object);
     if (missing.size) throw new Error('Select the missing companion files: ' + [...missing].join(', ') + '.');

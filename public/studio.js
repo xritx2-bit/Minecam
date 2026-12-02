@@ -45,6 +45,10 @@ async function run() {
   propAnchor.add(propFit);
   scene.add(propAnchor);
   let prop = null;
+  let propBounds;
+  const rotatedPropBounds = new THREE.Box3();
+  const propTransform = new THREE.Matrix4();
+  const origin = new THREE.Vector3();
   let propHand = 'right';
   let propRequest = 0;
 
@@ -321,9 +325,17 @@ async function run() {
     function fitProp() {
       propHand = byId('prop-hand').value;
       propFit.scale.setScalar(byId('prop-size').valueAsNumber);
-      propFit.position.y = byId('prop-grip').valueAsNumber;
       propFit.rotation.set(...['tilt', 'turn', 'twist'].map(axis =>
         THREE.MathUtils.degToRad(byId('prop-' + axis).valueAsNumber)));
+      propTransform.compose(origin, propFit.quaternion, propFit.scale);
+      rotatedPropBounds.copy(propBounds).applyMatrix4(propTransform);
+      // The forearm is four units deep, plus its optional outer skin.
+      // Place the nearest edge at that surface before applying the grip offsets.
+      propFit.position.set(
+        byId('prop-side').valueAsNumber,
+        byId('prop-grip').valueAsNumber,
+        2.3 - rotatedPropBounds.min.z + byId('prop-depth').valueAsNumber,
+      );
       updatePropPose();
     }
 
@@ -347,6 +359,10 @@ async function run() {
         }
         removeProp();
         prop = loaded.object;
+        propBounds = loaded.bounds;
+        for (const slider of propControls.querySelectorAll('input[type="range"]')) {
+          slider.value = slider.defaultValue;
+        }
         propFit.add(prop);
         propControls.disabled = false;
         fitProp();
