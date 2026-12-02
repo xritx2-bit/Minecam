@@ -9,6 +9,28 @@ function geometryProp(geometry, points = false) {
   return new Mesh(geometry, new MeshStandardMaterial({ vertexColors }));
 }
 
+const legacyMaterialName = 'KHR_materials_pbrSpecularGlossiness';
+
+function legacyGltfMaterials(parser) {
+  return {
+    name: legacyMaterialName,
+    beforeRoot() {
+      // Older exporters put the diffuse map and its alpha in this extension.
+      // Map them to the core glTF material before Three.js loads the textures.
+      for (const material of parser.json.materials ?? []) {
+        const legacy = material.extensions?.[legacyMaterialName];
+        if (!legacy) continue;
+        material.pbrMetallicRoughness = {
+          baseColorFactor: legacy.diffuseFactor ?? [1, 1, 1, 1],
+          baseColorTexture: legacy.diffuseTexture,
+          metallicFactor: 0,
+          roughnessFactor: 1 - (legacy.glossinessFactor ?? 1),
+        };
+      }
+    },
+  };
+}
+
 const importers = {
   async obj(file, files, manager) {
     const { OBJLoader } = await import('/three-addons/loaders/OBJLoader.js');
@@ -29,7 +51,10 @@ const importers = {
     ]);
     const draco = new DRACOLoader().setDecoderPath('/three-addons/libs/draco/gltf/');
     try {
-      const loader = new GLTFLoader(manager).setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder);
+      const loader = new GLTFLoader(manager)
+        .register(legacyGltfMaterials)
+        .setDRACOLoader(draco)
+        .setMeshoptDecoder(MeshoptDecoder);
       return (await loader.parseAsync(await file.arrayBuffer(), '')).scene;
     } finally {
       draco.dispose();
