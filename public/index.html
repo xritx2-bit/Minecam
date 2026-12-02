@@ -57,6 +57,21 @@
         <label class="field">Background <input id="color" type="color" value="#d8bad9"></label>
         <label class="toggle"><input id="transparent" type="checkbox"> Transparent photo</label>
       </section>
+      <section>
+        <h2>Photo prop</h2>
+        <label class="field">OBJ, MTL, textures
+          <input id="prop-files" type="file" multiple accept=".obj,.mtl,.png,.jpg,.jpeg,.webp">
+        </label>
+        <fieldset id="prop-fit" disabled>
+          <label class="field">Hand <select id="prop-hand"><option value="right">Right</option><option value="left">Left</option></select></label>
+          <label class="field">Size <input id="prop-size" type="range" min="0.15" max="3" step="0.05" value="1"></label>
+          <label class="field">Grip offset <input id="prop-grip" type="range" min="-10" max="10" step="0.25" value="0"></label>
+          <label class="field">Tilt <input id="prop-tilt" type="range" min="-180" max="180" value="0"></label>
+          <label class="field">Turn <input id="prop-turn" type="range" min="-180" max="180" value="0"></label>
+          <label class="field">Twist <input id="prop-twist" type="range" min="-180" max="180" value="0"></label>
+          <button id="prop-remove" type="button">Remove prop</button>
+        </fieldset>
+      </section>
     </aside>
   </main>
   <script type="module" src="/studio.js"></script>

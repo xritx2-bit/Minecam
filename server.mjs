@@ -8,10 +8,12 @@ const port = Number(process.env.PORT ?? 8420);
 const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm' };
 const assets = new Map([
   ['/', 'public/index.html'], ['/overlay', 'public/index.html'], ['/overlay/', 'public/index.html'],
-  ...['studio.css', 'studio.js', 'avatar.js', 'tracking.js', 'body.js', 'model-export.js'].map(name => ['/' + name, 'public/' + name]),
+  ...['studio.css', 'studio.js', 'avatar.js', 'tracking.js', 'body.js', 'model-export.js', 'photo-prop.js'].map(name => ['/' + name, 'public/' + name]),
   ['/three.js', 'node_modules/three/build/three.module.js'],
   ['/three.core.js', 'node_modules/three/build/three.core.js'],
   ['/obj-exporter.js', 'node_modules/three/examples/jsm/exporters/OBJExporter.js'],
+  ['/obj-loader.js', 'node_modules/three/examples/jsm/loaders/OBJLoader.js'],
+  ['/mtl-loader.js', 'node_modules/three/examples/jsm/loaders/MTLLoader.js'],
   ['/fflate.js', 'node_modules/three/examples/jsm/libs/fflate.module.js'],
   ['/vision.mjs', 'node_modules/@mediapipe/tasks-vision/vision_bundle.mjs'],
 ]);

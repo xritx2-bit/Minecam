@@ -3,6 +3,7 @@ import { makeAvatar, readSkin } from '/avatar.js';
 import { WebcamTracking } from '/tracking.js';
 import { BodyTracking, applyBodyPose } from '/body.js';
 import { exportModel } from '/model-export.js';
+import { disposeProp, loadPhotoProp } from '/photo-prop.js';
 
 const byId = id => document.getElementById(id);
 const overlay = ['/overlay', '/overlay/'].includes(location.pathname);
@@ -38,6 +39,23 @@ async function run() {
   let connection;
   let lastPose = 0;
   let lastFrame = 0;
+  const propAnchor = new THREE.Group();
+  const propFit = new THREE.Group();
+  const wristOffset = new THREE.Vector3();
+  propAnchor.add(propFit);
+  scene.add(propAnchor);
+  let prop = null;
+  let propHand = 'right';
+  let propRequest = 0;
+
+  function updatePropPose() {
+    if (!prop) return;
+    const arm = avatar.bones[propHand + 'ArmLower'];
+    arm.getWorldQuaternion(propAnchor.quaternion);
+    arm.getWorldPosition(propAnchor.position);
+    propAnchor.position.add(wristOffset.set(0, -5.6, 0).applyQuaternion(propAnchor.quaternion));
+  }
+
   const photo = byId('photo');
 
   function resize() {
@@ -290,9 +308,59 @@ async function run() {
         window.prompt('Copy this OBS Browser Source URL', url);
       }
     });
+    const propFiles = byId('prop-files');
+    const propControls = byId('prop-fit');
+    function removeProp() {
+      if (!prop) return;
+      propFit.remove(prop);
+      disposeProp(prop);
+      prop = null;
+      propControls.disabled = true;
+    }
+
+    function fitProp() {
+      propHand = byId('prop-hand').value;
+      propFit.scale.setScalar(byId('prop-size').valueAsNumber);
+      propFit.position.y = byId('prop-grip').valueAsNumber;
+      propFit.rotation.set(...['tilt', 'turn', 'twist'].map(axis =>
+        THREE.MathUtils.degToRad(byId('prop-' + axis).valueAsNumber)));
+      updatePropPose();
+    }
+
+    propControls.addEventListener('input', fitProp);
+    byId('prop-remove').addEventListener('click', () => {
+      propRequest++;
+      removeProp();
+      status('Photo prop removed.');
+    });
+    propFiles.addEventListener('change', async () => {
+      const files = [...propFiles.files];
+      propFiles.value = '';
+      if (!files.length) return;
+      const request = ++propRequest;
+      status('Loading photo prop…');
+      try {
+        const loaded = await loadPhotoProp(files);
+        if (request !== propRequest) {
+          disposeProp(loaded.object);
+          return;
+        }
+        removeProp();
+        prop = loaded.object;
+        propFit.add(prop);
+        propControls.disabled = false;
+        fitProp();
+        status(loaded.missing.length
+          ? 'Prop loaded. Missing textures: ' + loaded.missing.join(', ')
+          : 'Prop loaded: ' + loaded.name);
+      } catch (error) {
+        if (request === propRequest) status('Prop import failed. ' + error.message);
+      }
+    });
     photo.addEventListener('click', async () => {
       photo.disabled = true;
       try {
+        updatePropPose();
         renderer.setSize(1920, 1080, false);
         camera.aspect = 16 / 9;
         camera.updateProjectionMatrix();
@@ -355,6 +423,7 @@ async function run() {
     if (faceTracked) relativeHead.copy(avatar.head.parent.quaternion).invert().multiply(targetRotation);
     else relativeHead.identity();
     avatar.head.quaternion.slerp(relativeHead, blend);
+    updatePropPose();
     lastFrame = now;
     renderer.render(scene, camera);
   });
