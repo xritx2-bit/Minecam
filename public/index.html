@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voxel Relay Studio</title>
+  <link rel="stylesheet" href="/studio.css">
+  <script type="importmap">{"imports":{"three":"/three.js"}}</script>
+</head>
+<body>
+  <header class="studio-only">
+    <div class="identity">
+      <span class="mark" aria-hidden="true"><i></i><i></i></span>
+      <h1>Voxel Relay <span>Studio</span></h1>
+    </div>
+    <button type="button" id="copy-obs">Copy OBS URL</button>
+  </header>
+  <main>
+    <section class="preview" aria-label="Avatar stage">
+      <div class="view"><canvas id="avatar"></canvas></div>
+      <div class="preview-bar studio-only">
+        <div id="status" role="status">Loading studio…</div>
+        <button type="button" class="primary" id="photo" disabled>Take photo</button>
+      </div>
+    </section>
+    <aside class="studio-only" aria-label="Studio settings">
+      <section>
+        <h2>Avatar</h2>
+        <label class="field">Skin PNG <input type="file" id="skin" accept="image/png,.png"></label>
+        <label class="field">Arms
+          <select id="arms"><option value="classic">Classic</option><option value="slim">Slim</option></select>
+        </label>
+        <button type="button" id="reset-skin">Use default skin</button>
+      </section>
+      <section>
+        <h2>Tracking</h2>
+        <div class="actions">
+          <button type="button" id="webcam">Start webcam</button>
+          <button type="button" id="calibrate" disabled>Calibrate</button>
+        </div>
+        <video id="camera" muted playsinline hidden aria-label="Webcam preview"></video>
+      </section>
+      <section>
+        <h2>Shot</h2>
+        <label class="field">Framing
+          <select id="shot"><option value="portrait">Portrait</option><option value="full">Full body</option></select>
+        </label>
+        <label class="field">View angle <input id="angle" type="range" min="-180" max="180" value="15"></label>
+        <label class="field">Background <input id="color" type="color" value="#e6c5a5"></label>
+        <label class="toggle"><input id="transparent" type="checkbox"> Transparent photo</label>
+      </section>
+    </aside>
+  </main>
+  <script type="module" src="/studio.js"></script>
+</body>
+</html>
