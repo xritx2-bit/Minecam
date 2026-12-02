@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Voxel Relay Studio</title>
+  <title>Minecam</title>
   <link rel="stylesheet" href="/studio.css">
   <script type="importmap">{"imports":{"three":"/three.js"}}</script>
 </head>
@@ -11,12 +11,13 @@
   <header class="studio-only">
     <div class="identity">
       <span class="mark" aria-hidden="true"><i></i><i></i></span>
-      <h1>Voxel Relay <span>Studio</span></h1>
+      <h1>Minecam</h1>
     </div>
     <button type="button" id="copy-obs">Copy OBS URL</button>
   </header>
   <main>
     <section class="preview" aria-label="Avatar stage">
+      <h2 class="stage-heading studio-only">Avatar preview</h2>
       <div class="view"><canvas id="avatar"></canvas></div>
       <div class="preview-bar studio-only">
         <div id="status" role="status">Loading studio…</div>
@@ -38,7 +39,11 @@
           <button type="button" id="webcam">Start webcam</button>
           <button type="button" id="calibrate" disabled>Calibrate</button>
         </div>
-        <video id="camera" muted playsinline hidden aria-label="Webcam preview"></video>
+        <label class="toggle tracking-mode"><input id="body-tracking" type="checkbox" checked> Full-body tracking</label>
+        <div id="camera-preview" hidden>
+          <video id="camera" muted playsinline aria-label="Webcam preview"></video>
+          <canvas id="skeleton" aria-label="Detected body and hand joints"></canvas>
+        </div>
       </section>
       <section>
         <h2>Shot</h2>
@@ -46,7 +51,7 @@
           <select id="shot"><option value="portrait">Portrait</option><option value="full">Full body</option></select>
         </label>
         <label class="field">View angle <input id="angle" type="range" min="-180" max="180" value="15"></label>
-        <label class="field">Background <input id="color" type="color" value="#e6c5a5"></label>
+        <label class="field">Background <input id="color" type="color" value="#d8bad9"></label>
         <label class="toggle"><input id="transparent" type="checkbox"> Transparent photo</label>
       </section>
     </aside>

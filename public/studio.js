@@ -1,6 +1,7 @@
 import * as THREE from '/three.js';
 import { makeAvatar, readSkin } from '/avatar.js';
 import { WebcamTracking } from '/tracking.js';
+import { BodyTracking, applyBodyPose } from '/body.js';
 
 const byId = id => document.getElementById(id);
 const overlay = ['/overlay', '/overlay/'].includes(location.pathname);
@@ -17,7 +18,10 @@ async function run() {
   key.position.set(-16, 38, 30);
   scene.add(key, new THREE.HemisphereLight('#e3edff', '#73605a', 1.5));
   const targetRotation = new THREE.Quaternion();
-  const settings = { skin: '', slim: false, shot: 'portrait', angle: 15, color: '#e6c5a5', transparent: false };
+  let bodyPose = {};
+  let faceTracked = false;
+  const relativeHead = new THREE.Quaternion();
+  const settings = { skin: '', slim: false, shot: 'portrait', angle: 15, color: '#d8bad9', transparent: false };
   let avatar;
   let atlas;
   let skinRequest = 0;
@@ -107,6 +111,8 @@ async function run() {
       } else if (message.type === 'orientation' && Array.isArray(message.rotation) &&
         message.rotation.length === 4 && message.rotation.every(Number.isFinite)) {
         targetRotation.fromArray(message.rotation).normalize();
+        bodyPose = message.body ?? {};
+        faceTracked = message.faceTracked === true;
       }
     });
   }
@@ -123,6 +129,11 @@ async function run() {
   connect();
 
   const video = byId('camera');
+  const preview = byId('camera-preview');
+  const skeleton = byId('skeleton');
+  const bodyMode = byId('body-tracking');
+  const body = new BodyTracking();
+  let bodyReady = false;
   const webcam = byId('webcam');
   const calibrate = byId('calibrate');
   const tracker = new WebcamTracking(video, () => resetCamera('Webcam disconnected.'));
@@ -131,8 +142,13 @@ async function run() {
   function resetCamera(message) {
     trackingReady = false;
     targetRotation.identity();
-    send({ type: 'orientation', rotation: targetRotation.toArray() });
-    video.hidden = true;
+    bodyReady = false;
+    bodyPose = {};
+    faceTracked = false;
+    body.clear(skeleton);
+    send({ type: 'orientation', rotation: targetRotation.toArray(), body: bodyPose, faceTracked });
+    preview.hidden = true;
+    bodyMode.disabled = false;
     webcam.textContent = 'Start webcam';
     calibrate.disabled = true;
     status(message);
@@ -225,14 +241,28 @@ async function run() {
         return;
       }
       webcam.disabled = true;
+      bodyMode.disabled = true;
       status('Starting camera and loading face tracking…');
       try {
         await tracker.start();
         trackingReady = true;
         webcam.textContent = 'Stop webcam';
         calibrate.disabled = false;
-        video.hidden = false;
+        preview.hidden = false;
         status('Webcam is on. Look straight ahead and calibrate.');
+        if (bodyMode.checked) {
+          status('Loading body and hand tracking…');
+          try {
+            await body.load(tracker.files);
+            if (!tracker.running) return;
+            bodyReady = true;
+            status(body.hands
+              ? 'Body and hand tracking on. Step back to fit in frame.'
+              : 'Body tracking on. Detailed hand landmarks are unavailable.');
+          } catch (error) {
+            if (tracker.running) status('Head tracking is on. Body tracking unavailable: ' + error.message);
+          }
+        }
       } catch (error) {
         resetCamera('Webcam unavailable. ' + error.message);
       } finally {
@@ -265,7 +295,7 @@ async function run() {
         if (!blob) throw new Error('PNG encoding failed.');
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = 'voxel-relay-' + new Date().toISOString().replace(/[:.]/g, '-') + '.png';
+        link.download = 'minecam-' + new Date().toISOString().replace(/[:.]/g, '-') + '.png';
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
         status('Photo downloaded · 1920 × 1080 PNG');
@@ -284,13 +314,29 @@ async function run() {
       lastPose = now;
       try {
         tracker.update(now, targetRotation);
-        send({ type: 'orientation', rotation: targetRotation.toArray() });
+        faceTracked = tracker.hasFace;
+        if (bodyReady) {
+          try {
+            body.update(video, skeleton, now);
+            bodyPose = body.body;
+          } catch (error) {
+            bodyReady = false;
+            bodyPose = {};
+            body.clear(skeleton);
+            status('Head tracking is on. Body tracking stopped: ' + error.message);
+          }
+        }
+        send({ type: 'orientation', rotation: targetRotation.toArray(), body: bodyPose, faceTracked });
       } catch (error) {
         tracker.stop();
         resetCamera('Tracking stopped. ' + error.message);
       }
     }
-    avatar.head.quaternion.slerp(targetRotation, 1 - Math.exp(-Math.min(now - lastFrame, 100) / 75));
+    const blend = 1 - Math.exp(-Math.min(now - lastFrame, 100) / 75);
+    applyBodyPose(avatar, bodyPose, blend);
+    if (faceTracked) relativeHead.copy(avatar.head.parent.quaternion).invert().multiply(targetRotation);
+    else relativeHead.identity();
+    avatar.head.quaternion.slerp(relativeHead, blend);
     lastFrame = now;
     renderer.render(scene, camera);
   });

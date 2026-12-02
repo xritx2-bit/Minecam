@@ -85,6 +85,11 @@ export async function readSkin(url) {
   return img;
 }
 
+function sliceFaces(atlasFaces, start, length) {
+  return atlasFaces.map(([x, y, width, height], index) =>
+    index === 2 || index === 3 ? [x, y, width, height] : [x, y + start, width, length]);
+}
+
 export function makeAvatar(atlas, slim) {
   const texture = new THREE.Texture(atlas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -97,9 +102,13 @@ export function makeAvatar(atlas, slim) {
   const rows = legacy ? 32 : 64;
   const armWidth = slim && !legacy ? 3 : 4;
   const root = new THREE.Group();
-  const head = new THREE.Group();
-  head.position.y = 24;
-  root.add(head);
+  const torso = new THREE.Bone();
+  torso.position.y = 12;
+  root.add(torso);
+  const head = new THREE.Bone();
+  head.position.y = 12;
+  torso.add(head);
+  const bones = { torso, head };
 
   for (const [name, spec] of Object.entries(pieces)) {
     const left = name.startsWith('left');
@@ -109,26 +118,47 @@ export function makeAvatar(atlas, slim) {
     const [baseWidth, h, d, x, y, outerX, outerY] = mirror
       ? pieces[name.replace('left', 'right')] : spec;
     const w = arm ? armWidth : baseWidth;
-    const group = new THREE.Group();
-    if (name === 'head') {
-      group.position.y = 4;
-      head.add(group);
-    } else {
-      const side = left ? 1 : -1;
-      group.position.set(arm ? side * (4 + w / 2) : leg ? side * 2 : 0, leg ? 6 : 18, 0);
-      root.add(group);
-    }
     const base = faces(w, h, d, x, y);
     if (mirror) [base[0], base[1]] = [base[1], base[0]];
-    group.add(new THREE.Mesh(geometry(w, h, d, 0, base, rows, mirror), material));
-    if (!legacy || name === 'head') {
-      group.add(new THREE.Mesh(geometry(w, h, d, name === 'head' ? 1 : 0.5,
-        faces(w, h, d, outerX, outerY), rows, false), material));
+    const outer = !legacy || name === 'head' ? faces(w, h, d, outerX, outerY) : null;
+
+    function addSegment(parent, start, length, centerY) {
+      const inner = new THREE.Mesh(geometry(w, length, d, 0, sliceFaces(base, start, length), rows, mirror), material);
+      inner.position.y = centerY;
+      parent.add(inner);
+      if (outer) {
+        const layer = new THREE.Mesh(geometry(w, length, d, name === 'head' ? 1 : 0.5,
+          sliceFaces(outer, start, length), rows, false), material);
+        layer.position.y = centerY;
+        parent.add(layer);
+      }
     }
+
+    if (name === 'head' || name === 'chest') {
+      addSegment(name === 'head' ? head : torso, 0, h, h / 2);
+      continue;
+    }
+
+    const side = left ? 1 : -1;
+    const upper = new THREE.Bone();
+    upper.position.set(side * (arm ? 4 + w / 2 : 2), 12, 0);
+    (arm ? torso : root).add(upper);
+    const lower = new THREE.Bone();
+    lower.position.y = -6;
+    upper.add(lower);
+    const end = new THREE.Bone();
+    end.position.y = -4;
+    lower.add(end);
+    addSegment(upper, 0, 6, -3);
+    addSegment(lower, 6, 4, -2);
+    addSegment(end, 10, 2, -1);
+    bones[name + 'Upper'] = upper;
+    bones[name + 'Lower'] = lower;
+    bones[leg ? name.replace('Leg', 'Foot') : name.replace('Arm', 'Hand')] = end;
   }
 
   return {
-    root, head,
+    root, head, bones,
     dispose() {
       root.traverse(object => object.geometry?.dispose());
       material.dispose();

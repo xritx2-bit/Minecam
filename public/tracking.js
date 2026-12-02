@@ -5,6 +5,7 @@ const model = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/f
 
 export class WebcamTracking {
   #detector = null;
+  files = null;
   #stream = null;
   #videoTime = -1;
   #matrix = new Matrix4();
@@ -18,6 +19,7 @@ export class WebcamTracking {
   }
 
   get running() { return this.#stream !== null; }
+  get hasFace() { return this.#hasFace; }
 
   async start() {
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -34,8 +36,8 @@ export class WebcamTracking {
         this.onEnded();
       });
       if (!this.#detector) {
-        const files = await FilesetResolver.forVisionTasks('/wasm');
-        this.#detector = await FaceLandmarker.createFromOptions(files, {
+        this.files ??= await FilesetResolver.forVisionTasks('/wasm');
+        this.#detector = await FaceLandmarker.createFromOptions(this.files, {
           baseOptions: { modelAssetPath: model, delegate: 'CPU' },
           runningMode: 'VIDEO',
           outputFacialTransformationMatrixes: true,

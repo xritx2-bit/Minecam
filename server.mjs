@@ -8,7 +8,7 @@ const port = Number(process.env.PORT ?? 8420);
 const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm' };
 const assets = new Map([
   ['/', 'public/index.html'], ['/overlay', 'public/index.html'], ['/overlay/', 'public/index.html'],
-  ...['studio.css', 'studio.js', 'avatar.js', 'tracking.js'].map(name => ['/' + name, 'public/' + name]),
+  ...['studio.css', 'studio.js', 'avatar.js', 'tracking.js', 'body.js'].map(name => ['/' + name, 'public/' + name]),
   ['/three.js', 'node_modules/three/build/three.module.js'],
   ['/three.core.js', 'node_modules/three/build/three.core.js'],
   ['/vision.mjs', 'node_modules/@mediapipe/tasks-vision/vision_bundle.mjs'],
@@ -81,7 +81,7 @@ server.on('upgrade', (req, socket, head) => {
 
 server.listen(port, '127.0.0.1', () => {
   const url = 'http://127.0.0.1:' + server.address().port;
-  console.log(`Voxel Relay Studio: ${url}/\nOBS Browser Source: ${url}/overlay`);
+  console.log(`Minecam: ${url}/\nOBS Browser Source: ${url}/overlay`);
   if (process.platform === 'win32' && process.argv.includes('--open')) {
     execFile('rundll32.exe', ['url.dll,FileProtocolHandler', url], error => {
       if (error) console.error('Open ' + url + ' in your browser.');
