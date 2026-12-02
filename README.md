@@ -11,8 +11,8 @@ An independent local VTuber studio for Minecraft-format skin PNGs. It uses Three
 Install [Node.js](https://nodejs.org/) 20 or newer and [Git](https://git-scm.com/downloads). With access to this GitHub repository, open PowerShell, Command Prompt, or a terminal and run:
 
 ```sh
-git clone https://github.com/xritx2-bit/voxel-relay-studio.git
-cd voxel-relay-studio
+git clone https://github.com/xritx2-bit/Minecam.git
+cd Minecam
 npm ci
 npm start
 ```
