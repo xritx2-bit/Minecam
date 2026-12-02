@@ -251,14 +251,14 @@ async function run() {
         preview.hidden = false;
         status('Webcam is on. Look straight ahead and calibrate.');
         if (bodyMode.checked) {
-          status('Loading body and hand tracking…');
+          status('Loading body tracking…');
           try {
             await body.load(tracker.files);
             if (!tracker.running) return;
             bodyReady = true;
-            status(body.hands
-              ? 'Body and hand tracking on. Step back to fit in frame.'
-              : 'Body tracking on. Detailed hand landmarks are unavailable.');
+            status(body.quality === 'full'
+              ? 'Body tracking on. Step back to fit in frame.'
+              : 'Body tracking on with the lightweight model.');
           } catch (error) {
             if (tracker.running) status('Head tracking is on. Body tracking unavailable: ' + error.message);
           }

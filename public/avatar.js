@@ -113,7 +113,6 @@ export function makeAvatar(atlas, slim) {
   for (const [name, spec] of Object.entries(pieces)) {
     const left = name.startsWith('left');
     const arm = name.endsWith('Arm');
-    const leg = name.endsWith('Leg');
     const mirror = legacy && left;
     const [baseWidth, h, d, x, y, outerX, outerY] = mirror
       ? pieces[name.replace('left', 'right')] : spec;
@@ -122,13 +121,15 @@ export function makeAvatar(atlas, slim) {
     if (mirror) [base[0], base[1]] = [base[1], base[0]];
     const outer = !legacy || name === 'head' ? faces(w, h, d, outerX, outerY) : null;
 
-    function addSegment(parent, start, length, centerY) {
+    function addSegment(parent, start, length, centerY, jointed = false) {
       const inner = new THREE.Mesh(geometry(w, length, d, 0, sliceFaces(base, start, length), rows, mirror), material);
       inner.position.y = centerY;
       parent.add(inner);
       if (outer) {
-        const layer = new THREE.Mesh(geometry(w, length, d, name === 'head' ? 1 : 0.5,
-          sliceFaces(outer, start, length), rows, false), material);
+        const padding = name === 'head' ? 1 : 0.5;
+        const layerGeometry = geometry(w, length, d, padding, sliceFaces(outer, start, length), rows, false);
+        if (jointed) layerGeometry.scale(1, length / (length + padding), 1);
+        const layer = new THREE.Mesh(layerGeometry, material);
         layer.position.y = centerY;
         parent.add(layer);
       }
@@ -141,20 +142,21 @@ export function makeAvatar(atlas, slim) {
 
     const side = left ? 1 : -1;
     const upper = new THREE.Bone();
-    upper.position.set(side * (arm ? 4 + w / 2 : 2), 12, 0);
+    upper.position.set(side * (arm ? 4 + w / 2 - 0.25 : 2), arm ? 11.75 : 12, 0);
     (arm ? torso : root).add(upper);
     const lower = new THREE.Bone();
     lower.position.y = -6;
     upper.add(lower);
-    const end = new THREE.Bone();
-    end.position.y = -4;
-    lower.add(end);
-    addSegment(upper, 0, 6, -3);
-    addSegment(lower, 6, 4, -2);
-    addSegment(end, 10, 2, -1);
+    addSegment(upper, 0, 6, -3, true);
+    addSegment(lower, 6, 6, -3, true);
+
+    // The two skin sections meet at the same pivot. A recessed skin-colored
+    // core stays inside both sections in the rest pose and fills bent seams.
+    const core = geometry(w, w, d, 0, sliceFaces(base, 5, 2), rows, mirror);
+    core.scale(0.96, 0.96, 0.96);
+    lower.add(new THREE.Mesh(core, material));
     bones[name + 'Upper'] = upper;
     bones[name + 'Lower'] = lower;
-    bones[leg ? name.replace('Leg', 'Foot') : name.replace('Arm', 'Hand')] = end;
   }
 
   return {

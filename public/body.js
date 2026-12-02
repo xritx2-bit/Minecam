@@ -1,27 +1,30 @@
-import { HandLandmarker, PoseLandmarker } from '/vision.mjs';
+import { PoseLandmarker } from '/vision.mjs';
 import { Matrix4, Quaternion, Vector3 } from '/three.js';
 
-const models = 'https://storage.googleapis.com/mediapipe-models/';
-const poseUrl = models + 'pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
-const handUrl = models + 'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const poseModel = quality => 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/' +
+  `pose_landmarker_${quality}/float16/1/pose_landmarker_${quality}.task`;
 const limbs = [
-  ['rightArm', 'rightHand', 12, 14, 16, 20],
-  ['leftArm', 'leftHand', 11, 13, 15, 19],
-  ['rightLeg', 'rightFoot', 24, 26, 28, 32],
-  ['leftLeg', 'leftFoot', 23, 25, 27, 31],
+  ['rightArm', 12, 14, 16],
+  ['leftArm', 11, 13, 15],
+  ['rightLeg', 24, 26, 28],
+  ['leftLeg', 23, 25, 27],
 ];
-const boneNames = ['torso', ...limbs.flatMap(([limb, end]) => [limb + 'Upper', limb + 'Lower', end])];
+const boneNames = ['torso', ...limbs.flatMap(([name]) => [name + 'Upper', name + 'Lower'])];
 const boneDown = new Vector3(0, -1, 0);
-const footForward = new Vector3(0, -0.2, 1).normalize();
 const identity = new Quaternion();
 const matrix = new Matrix4();
 const vec = new Vector3();
 const desired = new Quaternion();
 const parent = new Quaternion();
+const dropoutGraceMs = 240;
 
 function visible(point) {
   return point && Number.isFinite(point.x) && Number.isFinite(point.y) && Number.isFinite(point.z) &&
-    (point.visibility ?? 1) >= 0.55;
+    (point.visibility ?? 1) >= 0.4;
+}
+
+function onScreen(point) {
+  return visible(point) && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1;
 }
 
 function position(point) {
@@ -29,29 +32,20 @@ function position(point) {
 }
 
 function between(a, b) {
-  if (!visible(a) || !visible(b)) return null;
   const direction = position(b).sub(position(a));
   return direction.lengthSq() > 0.00001 ? direction.normalize() : null;
 }
 
-function closestHand(wrist, hands) {
-  if (!visible(wrist)) return null;
-  let bestDistance = 0.12;
-  let best = null;
-  for (const hand of hands) {
-    const distance = Math.hypot(wrist.x - hand.wrist.x, wrist.y - hand.wrist.y);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best = hand;
-    }
-  }
-  return best;
+function midpoint(a, b) {
+  if (!a || !b) return null;
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
-export function retargetPose(world, image, hands = []) {
-  if (!world) return {};
+export function retargetPose(world, image) {
+  if (!world || !image) return {};
   const targets = {};
-  if ([11, 12, 23, 24].every(i => visible(world[i]))) {
+  const tracked = i => visible(world[i]) && onScreen(image[i]);
+  if ([11, 12, 23, 24].every(tracked)) {
     const shoulders = position(world[11]).add(position(world[12])).multiplyScalar(0.5);
     const hips = position(world[23]).add(position(world[24])).multiplyScalar(0.5);
     const right = between(world[12], world[11]);
@@ -63,25 +57,20 @@ export function retargetPose(world, image, hands = []) {
     }
   }
 
-  for (const [limb, end, start, middle, joint, tip] of limbs) {
+  for (const [name, start, middle, end] of limbs) {
+    if (!tracked(start) || !tracked(middle)) continue;
     const upper = between(world[start], world[middle]);
-    const lower = between(world[middle], world[joint]);
-    if (upper) targets[limb + 'Upper'] = upper.toArray();
-    if (upper && lower) targets[limb + 'Lower'] = lower.toArray();
-
-    // The hand model supplies a palm direction when the wrist can be matched.
-    const hand = end.endsWith('Hand') && closestHand(image?.[joint], hands);
-    const palm = hand ? between(hand.world[0], hand.world[9]) : null;
-    const direction = palm || between(world[joint], world[tip]);
-    if (upper && lower && direction) targets[end] = direction.toArray();
+    if (!upper) continue;
+    targets[name + 'Upper'] = upper.toArray();
+    const lower = tracked(end) && between(world[middle], world[end]);
+    if (lower) targets[name + 'Lower'] = lower.toArray();
   }
   return targets;
 }
 
 export function applyBodyPose(avatar, targets, blend) {
-  const { bones } = avatar;
   for (const name of boneNames) {
-    const joint = bones[name];
+    const joint = avatar.bones[name];
     const values = targets?.[name];
     const expected = name === 'torso' ? 4 : 3;
     if (!Array.isArray(values) || values.length !== expected || !values.every(Number.isFinite)) {
@@ -96,44 +85,39 @@ export function applyBodyPose(avatar, targets, blend) {
     if (vec.lengthSq() < 0.00001) continue;
     joint.parent.getWorldQuaternion(parent).invert();
     vec.normalize().applyQuaternion(parent);
-    // Feet aim forward in the neutral stance, keeping the ankle stable.
-    const rest = name.endsWith('Foot') ? footForward : boneDown;
-    joint.quaternion.slerp(desired.setFromUnitVectors(rest, vec), blend);
+    joint.quaternion.slerp(desired.setFromUnitVectors(boneDown, vec), blend);
   }
 }
 
 export class BodyTracking {
   pose = null;
-  hands = null;
+  quality = null;
   body = {};
   #lastVideoTime = -1;
-  #nextHandFrame = 0;
-  #worldHands = [];
-  #screenHands = [];
+  #seen = new Map();
 
   async load(files) {
-    this.pose ??= await PoseLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: poseUrl, delegate: 'CPU' },
-      runningMode: 'VIDEO', numPoses: 1,
-    });
-    if (!this.hands) {
+    if (this.pose) return;
+    for (const quality of ['full', 'lite']) {
       try {
-        this.hands = await HandLandmarker.createFromOptions(files, {
-          baseOptions: { modelAssetPath: handUrl, delegate: 'CPU' },
-          runningMode: 'VIDEO', numHands: 2,
+        this.pose = await PoseLandmarker.createFromOptions(files, {
+          baseOptions: { modelAssetPath: poseModel(quality), delegate: 'CPU' },
+          runningMode: 'VIDEO', numPoses: 1,
+          minPoseDetectionConfidence: 0.45,
+          minPosePresenceConfidence: 0.45,
         });
+        this.quality = quality;
+        return;
       } catch (error) {
-        console.warn('Detailed hand landmarks are unavailable.', error);
+        if (quality === 'lite') throw error;
       }
     }
   }
 
   clear(canvas) {
     this.body = {};
+    this.#seen.clear();
     this.#lastVideoTime = -1;
-    this.#nextHandFrame = 0;
-    this.#worldHands = [];
-    this.#screenHands = [];
     canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
   }
 
@@ -142,18 +126,14 @@ export class BodyTracking {
     this.#lastVideoTime = video.currentTime;
     const result = this.pose.detectForVideo(video, time);
     const image = result.landmarks?.[0];
-    if (this.hands && time >= this.#nextHandFrame) {
-      this.#nextHandFrame = time + 85;
-      const result = this.hands.detectForVideo(video, time);
-      this.#screenHands = result.landmarks ?? [];
-      this.#worldHands = (result.worldLandmarks ?? []).flatMap((world, index) => {
-        const wrist = this.#screenHands[index]?.[0];
-        return wrist ? [{ wrist, world }] : [];
-      });
+    const fresh = retargetPose(result.worldLandmarks?.[0], image);
+    for (const [name, target] of Object.entries(fresh)) {
+      this.#seen.set(name, { target, time });
     }
-
-    // Match hands in screen space, then use their metric coordinates for direction.
-    this.body = retargetPose(result.worldLandmarks?.[0], image, this.#worldHands);
+    for (const [name, sample] of this.#seen) {
+      if (time - sample.time > dropoutGraceMs) this.#seen.delete(name);
+    }
+    this.body = Object.fromEntries([...this.#seen].map(([name, sample]) => [name, sample.target]));
     this.#draw(video, canvas, image);
   }
 
@@ -164,26 +144,26 @@ export class BodyTracking {
     }
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.lineWidth = 2;
-    function draw(points, edges, color) {
-      if (!points) return;
-      ctx.strokeStyle = ctx.fillStyle = color;
-      ctx.beginPath();
-      for (const { start, end } of edges) {
-        const a = points[start], b = points[end];
-        if (!visible(a) || !visible(b)) continue;
-        ctx.moveTo(a.x * canvas.width, a.y * canvas.height);
-        ctx.lineTo(b.x * canvas.width, b.y * canvas.height);
-      }
-      ctx.stroke();
-      for (const point of points) {
-        if (!visible(point)) continue;
-        ctx.beginPath();
-        ctx.arc(point.x * canvas.width, point.y * canvas.height, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    if (!pose) return;
+
+    const point = i => onScreen(pose[i]) ? pose[i] : null;
+    const shoulders = midpoint(point(11), point(12));
+    const hips = midpoint(point(23), point(24));
+    const head = midpoint(point(7), point(8)) ?? point(0);
+    const segments = [[shoulders, head], [hips, shoulders]];
+    for (const [, start, middle, end] of limbs) {
+      segments.push([point(start), point(middle)], [point(middle), point(end)]);
     }
-    draw(pose, PoseLandmarker.POSE_CONNECTIONS, '#89f2db');
-    for (const hand of this.#screenHands) draw(hand, HandLandmarker.HAND_CONNECTIONS, '#ffd396');
+
+    ctx.strokeStyle = '#89f2db';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const [a, b] of segments) {
+      if (!a || !b) continue;
+      ctx.moveTo(a.x * canvas.width, a.y * canvas.height);
+      ctx.lineTo(b.x * canvas.width, b.y * canvas.height);
+    }
+    ctx.stroke();
   }
 }
